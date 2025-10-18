@@ -247,7 +247,11 @@ async def discord_automation(session_id: str, session_data: AutoTyperSession):
                 user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
             )
             
-            page = await context.new_page()
+            # Get or create page (persistent context may already have pages)
+            if len(context.pages) > 0:
+                page = context.pages[0]
+            else:
+                page = await context.new_page()
             
             # Navigate to Discord
             await page.goto('https://discord.com/channels/@me', wait_until='networkidle')
