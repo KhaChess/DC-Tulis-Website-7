@@ -13,6 +13,8 @@ from datetime import datetime
 import asyncio
 from playwright.async_api import async_playwright
 import json
+import subprocess
+import signal
 
 # Configure logging
 logging.basicConfig(
