@@ -387,11 +387,13 @@ async def discord_automation(session_id: str, session_data: AutoTyperSession):
         logger.error(f"Discord automation error for session {session_id}: {str(e)}")
         await handle_session_error(session_id, str(e), can_retry=True)
     finally:
-        if browser:
-            try:
-                await browser.close()
-            except Exception:
-                pass
+        # Close context properly (not browser since we're using persistent context)
+        try:
+            if 'context' in locals():
+                await context.close()
+                logger.info(f"Browser context closed for session {session_id}")
+        except Exception as e:
+            logger.warning(f"Error closing context: {str(e)}")
 
 async def send_message_with_typing(page, session_id: str, message: str, typing_delay: int, selector: str = '[data-slate-editor="true"]'):
     """Send message with real-time typing progress"""
