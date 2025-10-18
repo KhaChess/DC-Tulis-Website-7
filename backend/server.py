@@ -164,25 +164,85 @@ class DiscordChannelUpdate(BaseModel):
     category: Optional[str] = None  
     is_favorite: Optional[bool] = None
 
+# Xvfb display manager for headless browser support
+class XvfbDisplay:
+    def __init__(self):
+        self.process = None
+        self.display_num = 99
+        
+    def start(self):
+        """Start Xvfb virtual display"""
+        try:
+            # Kill any existing Xvfb on display :99
+            subprocess.run(['pkill', '-f', f'Xvfb.*:{self.display_num}'], stderr=subprocess.DEVNULL)
+            
+            # Start new Xvfb
+            self.process = subprocess.Popen(
+                ['Xvfb', f':{self.display_num}', '-screen', '0', '1920x1080x24', '-nolisten', 'tcp'],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE
+            )
+            
+            # Set DISPLAY environment variable
+            os.environ['DISPLAY'] = f':{self.display_num}'
+            
+            # Give Xvfb time to start
+            import time
+            time.sleep(2)
+            
+            logger.info(f"Xvfb started on display :{self.display_num}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to start Xvfb: {str(e)}")
+            return False
+    
+    def stop(self):
+        """Stop Xvfb virtual display"""
+        if self.process:
+            try:
+                self.process.terminate()
+                self.process.wait(timeout=5)
+                logger.info("Xvfb stopped")
+            except Exception as e:
+                logger.error(f"Error stopping Xvfb: {str(e)}")
+                try:
+                    self.process.kill()
+                except:
+                    pass
+
+# Global Xvfb instance
+xvfb_display = None
+
 # Enhanced Discord automation function with real-time updates
 async def discord_automation(session_id: str, session_data: AutoTyperSession):
     """Enhanced browser automation for Discord message sending with real-time updates"""
+    global xvfb_display
     browser = None
+    
     try:
         logger.info(f"Starting Discord automation for session {session_id}")
         
+        # Start Xvfb if not already running
+        if xvfb_display is None:
+            xvfb_display = XvfbDisplay()
+            if not xvfb_display.start():
+                raise Exception("Failed to start virtual display (Xvfb)")
+        
+        # Create persistent browser data directory
+        user_data_dir = Path(f"/tmp/discord_session_{session_id}")
+        user_data_dir.mkdir(parents=True, exist_ok=True)
+        
         async with async_playwright() as p:
-            # Launch browser in NON-headless mode so user can see and login
-            browser = await p.chromium.launch(
+            # Launch browser with persistent context
+            context = await p.chromium.launch_persistent_context(
+                str(user_data_dir),
                 headless=False,
                 args=[
                     '--no-sandbox',
                     '--disable-setuid-sandbox',
                     '--disable-dev-shm-usage',
                     '--disable-blink-features=AutomationControlled'
-                ]
-            )
-            context = await browser.new_context(
+                ],
                 viewport={'width': 1920, 'height': 1080},
                 user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
             )
