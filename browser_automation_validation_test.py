@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Dict, List, Any
 
 # Configuration
-BASE_URL = "https://web-autotyper-2.preview.emergentagent.com/api"
+BASE_URL = "https://browser-automation-3.preview.emergentagent.com/api"
 WS_URL = "wss://web-autotyper-2.preview.emergentagent.com/api/ws"
 HEADERS = {"Content-Type": "application/json"}
 
